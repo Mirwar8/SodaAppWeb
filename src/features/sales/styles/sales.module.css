@@ -1,0 +1,11 @@
+/* Módulo de estilos de ventas (mínimo).
+   La UI principal usa Tailwind; este archivo queda disponible para
+   estilos puntuales del módulo si se necesitan más adelante. */
+
+.container {
+  display: block;
+}
+
+.muted {
+  color: #64748b;
+}
