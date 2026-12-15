@@ -45,3 +45,20 @@ export function parseBasicReportFilters(searchParams: URLSearchParams): BasicRep
   if (fechaHasta) filters.fechaHasta = fechaHasta;
   return filters;
 }
+
+export type ReportExportFilters = BasicReportFilters & {
+  module?: string;
+};
+
+export function parseReportExportFilters(searchParams: URLSearchParams): ReportExportFilters {
+  const moduleParam = searchParams.get("module")?.trim() || "sales";
+  if (moduleParam !== "sales") {
+    throw new ValidationError("Módulo de exportación no soportado o inválido. Actualmente solo está disponible module=sales.");
+  }
+
+  const basicFilters = parseBasicReportFilters(searchParams);
+  return {
+    module: moduleParam,
+    ...basicFilters,
+  };
+}
