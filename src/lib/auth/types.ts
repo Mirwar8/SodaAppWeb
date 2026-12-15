@@ -10,7 +10,8 @@ export type SessionUser = {
 export type AuthSession = {
   user: SessionUser;
   /**
-   * Placeholder para S2. En S3+ puede venir de JWT/cookie firmada.
+   * Origen de la sesi�n (cookie firmada en S3, etc.).
    */
-  source?: "placeholder";
+  source?: "cookie" | "placeholder";
+  expiresAt?: string;
 };

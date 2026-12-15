@@ -1,7 +1,16 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { SaleForm } from "@/features/sales/components/SaleForm";
+import { hasPermission } from "@/lib/auth/permissions";
+import { getSession } from "@/lib/auth/session";
 
-export default function NuevaVentaPage() {
+export default async function NuevaVentaPage() {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  if (!hasPermission(session.user.role, "sales:create")) {
+    redirect("/admin/ventas");
+  }
+
   return (
     <section className="mx-auto max-w-3xl space-y-6">
       <div className="flex items-start justify-between gap-4">
@@ -22,7 +31,7 @@ export default function NuevaVentaPage() {
       <SaleForm />
 
       <p className="text-xs text-slate-500">
-        Nota: si la API responde 401/403, es porque la autenticación real aún no está configurada.
+        Nota: esta pantalla requiere un usuario con permiso para crear ventas.
       </p>
     </section>
   );

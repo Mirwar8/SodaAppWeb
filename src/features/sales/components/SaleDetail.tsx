@@ -1,6 +1,6 @@
-"use client";
+﻿"use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Sale } from "@/features/sales/types/sales.types";
 import { apiRequest, friendlyErrorMessage } from "@/features/sales/utils/api";
 import {
@@ -10,6 +10,8 @@ import {
   saleStatusClass,
   saleStatusLabel,
 } from "@/features/sales/utils/format";
+import { hasPermission } from "@/lib/auth/permissions";
+import type { UserRole } from "@/lib/auth/types";
 
 type Props = {
   sale: Sale;
@@ -20,6 +22,25 @@ export function SaleDetail({ sale, onUpdated }: Props) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionInfo, setActionInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState<"anular" | "devolver" | null>(null);
+  const [canVoid, setCanVoid] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!res.ok) return;
+        const body = (await res.json()) as { data?: { user?: { role?: UserRole } } };
+        const role = body.data?.user?.role;
+        if (active) setCanVoid(hasPermission(role, "sales:void"));
+      } catch {
+        // Sin sesiÃ³n/rol verificable, no mostramos acciones sensibles.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const runAction = async (action: "anular" | "devolver") => {
     const label = action === "anular" ? "anular" : "marcar como devuelta";
@@ -32,8 +53,8 @@ export function SaleDetail({ sale, onUpdated }: Props) {
 
     const confirmMsg =
       action === "anular"
-        ? "¿Confirmas que deseas anular esta venta? Esta acción no se puede deshacer."
-        : "¿Confirmas que deseas marcar esta venta como devuelta? Esta acción no se puede deshacer.";
+        ? "Â¿Confirmas que deseas anular esta venta? Esta acciÃ³n no se puede deshacer."
+        : "Â¿Confirmas que deseas marcar esta venta como devuelta? Esta acciÃ³n no se puede deshacer.";
     if (!window.confirm(confirmMsg)) return;
 
     setBusy(action);
@@ -68,7 +89,7 @@ export function SaleDetail({ sale, onUpdated }: Props) {
       <div className="rounded-lg border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-sm text-slate-500">N.º factura</p>
+            <p className="text-sm text-slate-500">N.Âº factura</p>
             <p className="mt-1 text-2xl font-semibold text-slate-900">{sale.numeroFactura}</p>
           </div>
           <span
@@ -88,7 +109,7 @@ export function SaleDetail({ sale, onUpdated }: Props) {
             <dd className="mt-1 text-sm text-slate-900">{formatCRC(sale.totalCRC)}</dd>
           </div>
           <div>
-            <dt className="text-sm font-medium text-slate-500">Método de pago</dt>
+            <dt className="text-sm font-medium text-slate-500">MÃ©todo de pago</dt>
             <dd className="mt-1 text-sm text-slate-900">{paymentMethodLabel(sale.metodoPago)}</dd>
           </div>
           <div>
@@ -109,23 +130,23 @@ export function SaleDetail({ sale, onUpdated }: Props) {
               <dt className="font-medium">Creada</dt>
               <dd className="mt-1">
                 {new Date(sale.createdAt).toLocaleString("es-CR")}
-                {sale.createdBy ? ` · ${sale.createdBy}` : ""}
+                {sale.createdBy ? ` Â· ${sale.createdBy}` : ""}
               </dd>
             </div>
             <div>
-              <dt className="font-medium">Última actualización</dt>
+              <dt className="font-medium">Ãšltima actualizaciÃ³n</dt>
               <dd className="mt-1">
                 {new Date(sale.updatedAt).toLocaleString("es-CR")}
-                {sale.updatedBy ? ` · ${sale.updatedBy}` : ""}
+                {sale.updatedBy ? ` Â· ${sale.updatedBy}` : ""}
               </dd>
             </div>
             {sale.voidedAt && (
               <div className="sm:col-span-2">
-                <dt className="font-medium">Cierre (anulación/devolución)</dt>
+                <dt className="font-medium">Cierre (anulaciÃ³n/devoluciÃ³n)</dt>
                 <dd className="mt-1">
                   {new Date(sale.voidedAt).toLocaleString("es-CR")}
-                  {sale.voidedBy ? ` · ${sale.voidedBy}` : ""}
-                  {sale.voidReason ? ` · Motivo: ${sale.voidReason}` : ""}
+                  {sale.voidedBy ? ` Â· ${sale.voidedBy}` : ""}
+                  {sale.voidReason ? ` Â· Motivo: ${sale.voidReason}` : ""}
                 </dd>
               </div>
             )}
@@ -136,9 +157,14 @@ export function SaleDetail({ sale, onUpdated }: Props) {
       <div className="rounded-lg border border-slate-200 bg-white p-6">
         <h2 className="text-base font-semibold text-slate-900">Acciones de administración</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Anular o marcar como devuelta. Solo disponible para administradores (si no hay sesión real,
-          la API responderá 401/403).
+          Anular o marcar como devuelta. Solo disponible para usuarios con permiso de anulación.
         </p>
+
+        {!canVoid && (
+          <p className="mt-4 rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+            Tu usuario no tiene permiso para anular o devolver ventas.
+          </p>
+        )}
 
         {isFinal && (
           <p className="mt-4 rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
@@ -164,18 +190,18 @@ export function SaleDetail({ sale, onUpdated }: Props) {
           <button
             type="button"
             onClick={() => void runAction("anular")}
-            disabled={isFinal || busy !== null}
+            disabled={!canVoid || isFinal || busy !== null}
             className="inline-flex items-center rounded-md border border-rose-300 bg-white px-4 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {busy === "anular" ? "Anulando…" : "Anular venta"}
+            {busy === "anular" ? "Anulando..." : "Anular venta"}
           </button>
           <button
             type="button"
             onClick={() => void runAction("devolver")}
-            disabled={isFinal || busy !== null}
+            disabled={!canVoid || isFinal || busy !== null}
             className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {busy === "devolver" ? "Marcando devuelta…" : "Marcar como devuelta"}
+            {busy === "devolver" ? "Marcando devuelta..." : "Marcar como devuelta"}
           </button>
         </div>
       </div>

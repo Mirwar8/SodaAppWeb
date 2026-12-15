@@ -1,12 +1,34 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { SalesFilters } from "@/features/sales/components/SalesFilters";
 import { SalesTable } from "@/features/sales/components/SalesTable";
 import { useSales } from "@/features/sales/hooks/useSales";
+import { hasPermission } from "@/lib/auth/permissions";
+import type { UserRole } from "@/lib/auth/types";
 
 export default function VentasPage() {
   const { sales, loading, error, filters, setFilters, applyFilters, resetFilters, refresh } = useSales();
+  const [canCreate, setCanCreate] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!res.ok) return;
+        const body = (await res.json()) as { data?: { user?: { role?: UserRole } } };
+        const role = body.data?.user?.role;
+        if (active) setCanCreate(hasPermission(role, "sales:create"));
+      } catch {
+        // Si falla la consulta de sesión, ocultamos la acción por defecto.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <section className="space-y-6">
@@ -25,12 +47,14 @@ export default function VentasPage() {
           >
             Actualizar
           </button>
-          <Link
-            href="/admin/ventas/nueva"
-            className="inline-flex items-center rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-          >
-            Nueva venta
-          </Link>
+          {canCreate && (
+            <Link
+              href="/admin/ventas/nueva"
+              className="inline-flex items-center rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            >
+              Nueva venta
+            </Link>
+          )}
         </div>
       </div>
 

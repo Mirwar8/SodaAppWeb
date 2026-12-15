@@ -1,4 +1,4 @@
-﻿# Soda App (S2 - RBAC base)
+﻿# Soda App (S3 - Auth mínima + RBAC)
 
 Scaffold MVP para gestión de soda. Arquitectura modular por dominio.
 
@@ -28,7 +28,17 @@ Ver `.env.example`:
 
 - `MONGODB_URI`: cadena de conexión MongoDB.
 - `MONGODB_DB`: nombre de la base de datos (default `soda_management`).
-- `AUTH_SECRET`: secreto para sesión/auth (placeholder; auth real pendiente en S3+).
+- `AUTH_SECRET`: secreto para firmar la cookie de sesión (HMAC SHA-256). **Obligatorio en producción** y no puede ser `dev-change-me`.
+- `AUTH_ADMIN_USER` / `AUTH_ADMIN_PASS`: credenciales del admin.
+- `AUTH_SELLER_USER` / `AUTH_SELLER_PASS`: credenciales del vendedor.
+- `AUTH_ECONOMIST_USER` / `AUTH_ECONOMIST_PASS`: credenciales del economista.
+
+### Credenciales (MVP por entorno)
+
+- **Producción**: define `AUTH_SECRET` real y **todas** las contraseñas (`AUTH_ADMIN_PASS`, `AUTH_SELLER_PASS`, `AUTH_ECONOMIST_PASS`). Si falta alguna, la app falla con error claro (no usa defaults).
+- **Desarrollo**: para facilitar el scaffold local, si faltan credenciales la app puede usar defaults locales **no aptos para producción**. Define tus propias credenciales en `.env.local`.
+
+> Seguridad: no publiques contraseñas reales en el repo ni en la documentación. Usa placeholders y variables de entorno/secret manager.
 
 ## Estructura modular
 
@@ -52,15 +62,14 @@ Ver `.env.example`:
 - Los services aplican reglas de negocio y llaman repositories.
 - Los repositories encapsulan el acceso a MongoDB.
 
-## Estado S2 (base Auth/RBAC, sin auth real)
+## Estado S3 (auth mínima funcional)
 
-- Se agregó base RBAC server-side en `src/lib/auth/` (tipos, permisos, guardas, errores tipados).
-- `getSession()` es placeholder explícito y retorna `null` (no hay login real aún). No se simula sesión por headers/cookies.
-- Los route handlers de `sales` aplican el patrón `requirePermission(...)`:
-  - sin sesión => `401`
-  - sin permiso => `403`
-  - autorizado => `501 Not implemented (S3)` (lógica pendiente)
-- Tipos de `sales` alineados al modelo D2 (campos/auditoría). Sin implementación de lógica.
+- Sesión real en cookie `httpOnly` `soda_session`, firmada con `AUTH_SECRET` (HMAC SHA-256, payload JSON base64url `{sub,name,role,iat,exp}`).
+- `src/lib/auth/session.ts`: `getSession()`, `createSessionToken()`, `verifySessionToken()`, helpers de cookie y autenticación por credenciales de entorno.
+- Login real en `/login` (form usuario/contraseña, POST a `/api/auth/login`, redirect a `/admin/ventas`).
+- Logout desde el layout admin (`POST /api/auth/logout`).
+- Guards RBAC server-side mantienen 401/403 en API.
+- `/admin` requiere sesión en server-side (redirect a `/login` si no hay sesión).
 
 ### Roles (D4)
 
@@ -68,10 +77,18 @@ Ver `.env.example`:
 - **Vendedor**: crea ventas (MVP) y compras después; **NO** edita/anula.
 - **Economista**: solo lectura global (semana/mes/año), puede ver reportes/export autorizado; no crear/editar/anular.
 
-## Endpoints (estado actual)
+## Endpoints
 
-- `GET /api/sales` -> requiere `sales:read` (401/403/501)
-- `POST /api/sales` -> requiere `sales:create` (401/403/501)
-- `GET /api/sales/:id` -> requiere `sales:read` (401/403/501)
-- `PATCH /api/sales/:id` -> requiere `sales:update` (401/403/501)
-- `DELETE /api/sales/:id` -> requiere `sales:void` (401/403/501)
+### Auth
+- `POST /api/auth/login` -> valida credenciales, setea cookie, retorna usuario.
+- `POST /api/auth/logout` -> limpia cookie.
+- `GET /api/auth/me` -> retorna sesión actual o `401`.
+
+### Sales / Reports (protegidos por RBAC)
+- `GET /api/sales` -> `sales:read`
+- `POST /api/sales` -> `sales:create`
+- `GET /api/sales/:id` -> `sales:read`
+- `PATCH /api/sales/:id` -> `sales:update`
+- `DELETE /api/sales/:id` -> `sales:void`
+- `GET /api/reports/basic` -> `reports:read`
+- `GET /api/reports/export` -> `sales:export`

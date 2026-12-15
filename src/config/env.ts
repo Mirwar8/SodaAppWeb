@@ -18,22 +18,29 @@ function readRequired(name: keyof AppEnv): string {
   return value;
 }
 
+function isProduction(): boolean {
+  return process.env.NODE_ENV === "production";
+}
+
+function resolveAuthSecret(): string {
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (!secret || (isProduction() && secret === "dev-change-me")) {
+    if (isProduction()) {
+      throw new Error(
+        '[env] Configuración inválida: AUTH_SECRET es obligatorio en producción y no puede ser "dev-change-me". Define un secreto real en las variables de entorno.',
+      );
+    }
+    return "dev-change-me";
+  }
+  return secret;
+}
+
 export function getEnv(): AppEnv {
   if (cachedEnv) return cachedEnv;
 
   const MONGODB_URI = readRequired("MONGODB_URI");
   const MONGODB_DB = process.env.MONGODB_DB?.trim() || "soda_management";
-
-  // S1/S2: opcional en desarrollo local para no bloquear el scaffold.
-  // En producción debe definirse un secreto real (auth real en S3+).
-  const authSecretRaw = process.env.AUTH_SECRET?.trim();
-  const AUTH_SECRET =
-    authSecretRaw || (process.env.NODE_ENV === "production" ? "" : "dev-change-me");
-  if (!AUTH_SECRET) {
-    throw new Error(
-      "[env] Falta la variable AUTH_SECRET. Define AUTH_SECRET en tu .env.local (ver .env.example). En producción debe ser un valor real y secreto.",
-    );
-  }
+  const AUTH_SECRET = resolveAuthSecret();
 
   cachedEnv = {
     MONGODB_URI,
@@ -42,4 +49,45 @@ export function getEnv(): AppEnv {
   };
 
   return cachedEnv;
+}
+
+export type AuthUserConfig = {
+  username: string;
+  password: string;
+  name: string;
+  role: "admin" | "vendedor" | "economista";
+};
+
+export function getAuthSecret(): string {
+  return resolveAuthSecret();
+}
+
+function readRequiredAuthEnv(name: string): string {
+  const value = process.env[name];
+  if (!value || value.trim() === "") {
+    throw new Error(
+      `[env] Configuración inválida: falta ${name} en producción. Define credenciales explícitas en las variables de entorno.`,
+    );
+  }
+  return value;
+}
+
+export function getAuthUsers(): AuthUserConfig[] {
+  const prod = isProduction();
+
+  const adminUser = process.env.AUTH_ADMIN_USER?.trim() || "admin";
+  const sellerUser = process.env.AUTH_SELLER_USER?.trim() || "vendedor";
+  const economistUser = process.env.AUTH_ECONOMIST_USER?.trim() || "economista";
+
+  const adminPass = prod ? readRequiredAuthEnv("AUTH_ADMIN_PASS") : (process.env.AUTH_ADMIN_PASS ?? "admin123");
+  const sellerPass = prod ? readRequiredAuthEnv("AUTH_SELLER_PASS") : (process.env.AUTH_SELLER_PASS ?? "vendedor123");
+  const economistPass = prod
+    ? readRequiredAuthEnv("AUTH_ECONOMIST_PASS")
+    : (process.env.AUTH_ECONOMIST_PASS ?? "econo123");
+
+  return [
+    { username: adminUser, password: adminPass, name: "Administrador", role: "admin" },
+    { username: sellerUser, password: sellerPass, name: "Vendedor", role: "vendedor" },
+    { username: economistUser, password: economistPass, name: "Economista", role: "economista" },
+  ];
 }
