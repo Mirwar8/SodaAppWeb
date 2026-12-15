@@ -1,13 +1,57 @@
-import type { SessionUser } from "@/lib/auth/session";
+﻿import { ForbiddenError, UnauthorizedError } from "@/lib/auth/errors";
+import type { SessionUser, UserRole } from "@/lib/auth/types";
 
-export type Permission = "sales:read" | "sales:write" | "reports:read";
+export type Permission =
+  | "sales:create"
+  | "sales:read"
+  | "sales:update"
+  | "sales:void"
+  | "sales:export"
+  | "purchases:create"
+  | "purchases:read"
+  | "reports:read"
+  | "users:manage";
 
-const ROLE_PERMISSIONS: Record<SessionUser["role"], Permission[]> = {
-  admin: ["sales:read", "sales:write", "reports:read"],
-  staff: ["sales:read", "sales:write"],
-};
+const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
+  // D4: Admin = todo (incluye compras, corregir/anular/devolución).
+  admin: [
+    "sales:create",
+    "sales:read",
+    "sales:update",
+    "sales:void",
+    "sales:export",
+    "purchases:create",
+    "purchases:read",
+    "reports:read",
+    "users:manage",
+  ],
+  // D4: Vendedor = crea ventas (MVP) y compras después; NO edita/anula.
+  vendedor: ["sales:create", "sales:read", "purchases:create", "purchases:read"],
+  // D4: Economista = solo lectura global (semana/mes/año), puede ver reportes/export autorizado; no crear/editar/anular.
+  economista: ["sales:read", "purchases:read", "reports:read", "sales:export"],
+} as const;
 
-export function hasPermission(user: SessionUser | null, permission: Permission): boolean {
-  if (!user) return false;
-  return ROLE_PERMISSIONS[user.role].includes(permission);
+export function getPermissionsForRole(role: UserRole): readonly Permission[] {
+  return ROLE_PERMISSIONS[role];
+}
+
+export function hasPermission(role: UserRole | null | undefined, permission: Permission): boolean {
+  if (!role) return false;
+  return ROLE_PERMISSIONS[role].includes(permission);
+}
+
+export function assertPermission(
+  role: UserRole | null | undefined,
+  permission: Permission,
+): asserts role is UserRole {
+  if (!role) {
+    throw new UnauthorizedError();
+  }
+  if (!hasPermission(role, permission)) {
+    throw new ForbiddenError();
+  }
+}
+
+export function hasUserPermission(user: SessionUser | null | undefined, permission: Permission): boolean {
+  return hasPermission(user?.role, permission);
 }

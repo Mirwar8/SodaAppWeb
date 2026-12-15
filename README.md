@@ -1,6 +1,6 @@
-# Soda App (S1 Scaffold)
+﻿# Soda App (S2 - RBAC base)
 
-Scaffold inicial del MVP para gestión de soda. Este repo sigue una arquitectura modular por dominio.
+Scaffold MVP para gestión de soda. Arquitectura modular por dominio.
 
 ## Setup
 
@@ -28,7 +28,7 @@ Ver `.env.example`:
 
 - `MONGODB_URI`: cadena de conexión MongoDB.
 - `MONGODB_DB`: nombre de la base de datos (default `soda_management`).
-- `AUTH_SECRET`: secreto para sesión/auth (placeholder en S1).
+- `AUTH_SECRET`: secreto para sesión/auth (placeholder; auth real pendiente en S3+).
 
 ## Estructura modular
 
@@ -52,8 +52,26 @@ Ver `.env.example`:
 - Los services aplican reglas de negocio y llaman repositories.
 - Los repositories encapsulan el acceso a MongoDB.
 
-## Estado S1
+## Estado S2 (base Auth/RBAC, sin auth real)
 
-- Páginas y endpoints son placeholders mínimos.
-- `src/app/api/sales/*` responde `501 Not implemented (S3)`.
-- Conexión MongoDB usa cache global reusable y **no conecta al importar**.
+- Se agregó base RBAC server-side en `src/lib/auth/` (tipos, permisos, guardas, errores tipados).
+- `getSession()` es placeholder explícito y retorna `null` (no hay login real aún). No se simula sesión por headers/cookies.
+- Los route handlers de `sales` aplican el patrón `requirePermission(...)`:
+  - sin sesión => `401`
+  - sin permiso => `403`
+  - autorizado => `501 Not implemented (S3)` (lógica pendiente)
+- Tipos de `sales` alineados al modelo D2 (campos/auditoría). Sin implementación de lógica.
+
+### Roles (D4)
+
+- **Admin**: todo (incluye compras, corregir/anular/devolución).
+- **Vendedor**: crea ventas (MVP) y compras después; **NO** edita/anula.
+- **Economista**: solo lectura global (semana/mes/año), puede ver reportes/export autorizado; no crear/editar/anular.
+
+## Endpoints (estado actual)
+
+- `GET /api/sales` -> requiere `sales:read` (401/403/501)
+- `POST /api/sales` -> requiere `sales:create` (401/403/501)
+- `GET /api/sales/:id` -> requiere `sales:read` (401/403/501)
+- `PATCH /api/sales/:id` -> requiere `sales:update` (401/403/501)
+- `DELETE /api/sales/:id` -> requiere `sales:void` (401/403/501)
