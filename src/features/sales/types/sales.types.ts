@@ -1,29 +1,18 @@
-﻿export type SaleStatus = "active" | "voided";
+﻿export type SaleStatus = "valida" | "anulada" | "devuelta";
 
-export type PaymentMethod = "cash" | "sinpe" | "card" | "transfer" | "other";
+export type PaymentMethod = "efectivo" | "sinpe" | "tarjeta" | "otro";
 
-export interface SaleAuditEntry {
-  at: string; // ISO datetime
-  byUserId: string;
-  byUserName?: string;
-  action: "create" | "update" | "void" | "refund";
-  reason?: string;
-}
-
-/**
- * Modelo D2 (S2: solo tipos, sin lógica).
- */
 export interface Sale {
   id: string;
   /** Fecha del negocio (YYYY-MM-DD) */
   fecha: string;
-  /** Hora opcional (HH:mm) si se captura */
-  hora?: string;
-  /** Hora reportada / mostrada para reporte */
-  horaReportada: string;
-  /** Formato: N-YYYYMMDD */
+  /** Hora opcional (HH:mm). Si no hay hora => null */
+  hora: string | null;
+  /** true solo cuando la hora fue reportada explícitamente */
+  horaReportada: boolean;
+  /** Formato: {consecutivo}-{YYYYMMDD} (consecutivo diario, ej: 1-20260315) */
   numeroFactura: string;
-  /** Total en colones (CRC) */
+  /** Total en colones enteros (CRC), sin decimales */
   totalCRC: number;
   /** Método de pago */
   metodoPago: PaymentMethod;
@@ -36,25 +25,34 @@ export interface Sale {
   nota?: string;
   /** Auditoría */
   createdAt: string;
+  createdBy: string;
   updatedAt: string;
+  updatedBy: string;
   voidedAt?: string;
-  audit: SaleAuditEntry[];
+  voidedBy?: string;
+  voidReason?: string;
 }
 
 export interface CreateSaleInput {
   fecha: string;
-  hora?: string;
+  hora?: string | null;
+  /** Colones enteros (CRC) */
   totalCRC: number;
   metodoPago: PaymentMethod;
   nota?: string;
-  // vendedorId se tomará de la sesión en S3; no confiar en cliente.
 }
 
 export interface UpdateSaleInput {
-  fecha?: string;
-  hora?: string;
+  /** La fecha no es editable porque forma parte del numeroFactura. */
+  hora?: string | null;
+  /** Colones enteros (CRC) */
   totalCRC?: number;
   metodoPago?: PaymentMethod;
-  nota?: string;
-  reason?: string;
+  nota?: string | null;
+}
+
+export interface SaleListFilters {
+  fechaDesde?: string;
+  fechaHasta?: string;
+  numeroFactura?: string;
 }
