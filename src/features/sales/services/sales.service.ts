@@ -1,4 +1,4 @@
-Ôªøimport { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/session";
 import { UnauthorizedError } from "@/lib/auth/errors";
 import type { SessionUser } from "@/lib/auth/types";
 import { auditService } from "@/features/audit/services/audit.service";
@@ -6,6 +6,7 @@ import { salesRepository } from "@/features/sales/repositories/sales.repository"
 import type {
   CreateSaleInput,
   Sale,
+  SaleItem,
   SaleListFilters,
   UpdateSaleInput,
 } from "@/features/sales/types/sales.types";
@@ -39,8 +40,8 @@ function getActorName(user: SessionUser | null): string | undefined {
 async function requireActor(): Promise<SessionUser> {
   const user = await getCurrentUser();
   if (!user) {
-    // Salvaguarda: las rutas ya exigen sesi√≥n/permiso.
-    throw new UnauthorizedError("No se pudo determinar el usuario de la sesi√≥n.");
+    // Salvaguarda: las rutas ya exigen sesiÛn/permiso.
+    throw new UnauthorizedError("No se pudo determinar el usuario de la sesiÛn.");
   }
   return user;
 }
@@ -54,9 +55,47 @@ function normalizeHora(input: CreateSaleInput | UpdateSaleInput): { hora: string
   return { hora, horaReportada: true };
 }
 
+function normalizeClienteSimbolicoInput(value: string | null | undefined): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+function normalizeSaleItemsInput(items: SaleItem[] | undefined): SaleItem[] | undefined {
+  if (items === undefined) return undefined;
+  if (items.length === 0) return [];
+
+  const out: SaleItem[] = [];
+  for (const item of items) {
+    const productName = item.productName?.trim();
+    if (!productName) continue;
+    const next: SaleItem = { productName };
+    if (typeof item.quantity === "number" && Number.isFinite(item.quantity) && item.quantity > 0) {
+      next.quantity = item.quantity;
+    }
+    if (item.unitPriceCRC === null) {
+      next.unitPriceCRC = null;
+    } else if (typeof item.unitPriceCRC === "number" && Number.isFinite(item.unitPriceCRC) && item.unitPriceCRC >= 0) {
+      next.unitPriceCRC = Math.round(item.unitPriceCRC * 100) / 100;
+    }
+    if (item.lineTotalCRC === null) {
+      next.lineTotalCRC = null;
+    } else if (typeof item.lineTotalCRC === "number" && Number.isFinite(item.lineTotalCRC) && item.lineTotalCRC >= 0) {
+      next.lineTotalCRC = Math.round(item.lineTotalCRC * 100) / 100;
+    }
+    out.push(next);
+  }
+  return out;
+}
+
 export const salesService = {
   async listSales(filters: SaleListFilters = {}): Promise<Sale[]> {
     return salesRepository.list(filters);
+  },
+
+  async listCustomerSuggestions(q?: string, limit = 10): Promise<string[]> {
+    return salesRepository.listCustomerSuggestions(q, limit);
   },
 
   async getSaleById(id: string): Promise<Sale> {
@@ -71,6 +110,8 @@ export const salesService = {
     const horaNorm = normalizeHora(input);
     const hora = "hora" in horaNorm ? horaNorm.hora : null;
     const horaReportada = "horaReportada" in horaNorm ? horaNorm.horaReportada : false;
+    const clienteSimbolico = normalizeClienteSimbolicoInput(input.clienteSimbolico);
+    const items = normalizeSaleItemsInput(input.items);
 
     try {
       const created = await salesRepository.create({
@@ -82,6 +123,8 @@ export const salesService = {
         estado: "valida",
         vendedorId: actor.id,
         vendedorNombre: getActorName(actor),
+        ...(clienteSimbolico !== undefined ? { clienteSimbolico } : {}),
+        ...(items !== undefined ? { items } : {}),
         nota: input.nota,
         createdAt: ts,
         createdBy: actor.id,
@@ -93,12 +136,12 @@ export const salesService = {
         resourceId: created.id,
         action: "create",
         actor,
-        summary: `Venta ${created.numeroFactura} registrada por ‚Ç°${created.totalCRC}.`,
+        summary: `Venta ${created.numeroFactura} registrada por ¢${created.totalCRC}.`,
       });
       return created;
     } catch (err: unknown) {
       if (isDuplicateKeyError(err)) {
-        throw new ConflictError("Ya existe una venta con el mismo n√∫mero de factura para esa fecha. Intente de nuevo.");
+        throw new ConflictError("Ya existe una venta con el mismo n˙mero de factura para esa fecha. Intente de nuevo.");
       }
       throw err;
     }
@@ -107,7 +150,20 @@ export const salesService = {
   async updateSale(id: string, input: UpdateSaleInput): Promise<Sale> {
     const actor = await requireActor();
     const ts = nowIso();
-    const patch: Partial<Pick<Sale, "hora" | "horaReportada" | "totalCRC" | "metodoPago" | "nota" | "updatedAt" | "updatedBy">> = {
+    const patch: Partial<
+      Pick<
+        Sale,
+        | "hora"
+        | "horaReportada"
+        | "totalCRC"
+        | "metodoPago"
+        | "clienteSimbolico"
+        | "items"
+        | "nota"
+        | "updatedAt"
+        | "updatedBy"
+      >
+    > = {
       updatedAt: ts,
       updatedBy: actor.id,
     };
@@ -120,7 +176,24 @@ export const salesService = {
       patch.horaReportada = hora !== null;
     }
 
-    const unsetFields: Array<"nota"> = [];
+    const unsetFields: Array<"nota" | "clienteSimbolico" | "items"> = [];
+    if ("clienteSimbolico" in input) {
+      const clienteSimbolico = normalizeClienteSimbolicoInput(input.clienteSimbolico);
+      if (clienteSimbolico === null) {
+        unsetFields.push("clienteSimbolico");
+      } else if (clienteSimbolico !== undefined) {
+        patch.clienteSimbolico = clienteSimbolico;
+      }
+    }
+    if ("items" in input) {
+      const items = normalizeSaleItemsInput(input.items);
+      if (items !== undefined && items.length === 0) {
+        // Convencion: lista vacia significa "sin items" y limpiamos el campo.
+        unsetFields.push("items");
+      } else if (items !== undefined) {
+        patch.items = items;
+      }
+    }
     if ("nota" in input) {
       if (input.nota === null) {
         unsetFields.push("nota");
@@ -129,7 +202,7 @@ export const salesService = {
       }
     }
 
-    // Condici√≥n at√≥mica: solo actualiza si sigue en estado v√°lida (mitiga TOCTOU).
+    // Condicion atomica: solo actualiza si sigue en estado valida (mitiga TOCTOU).
     const updated = await salesRepository.update(id, patch, unsetFields, "valida");
     if (updated) {
       await auditService.log({
@@ -145,16 +218,16 @@ export const salesService = {
     const existing = await salesRepository.getById(id);
     if (!existing) throw new NotFoundError();
     if (existing.estado !== "valida") {
-      throw new ConflictError("Solo se pueden editar ventas en estado v√°lida.");
+      throw new ConflictError("Solo se pueden editar ventas en estado v·lida.");
     }
-    // Si existe y est√° v√°lida pero no coincidi√≥ (carrera rara), tratar como conflicto.
+    // Si existe y est· v·lida pero no coincidiÛ (carrera rara), tratar como conflicto.
     throw new ConflictError("No se pudo actualizar la venta por un cambio concurrente. Intente de nuevo.");
   },
 
   async voidSale(id: string, reason?: string): Promise<Sale> {
     const actor = await requireActor();
     const ts = nowIso();
-    // Condici√≥n at√≥mica: solo anula si sigue en estado v√°lida (mitiga TOCTOU).
+    // CondiciÛn atÛmica: solo anula si sigue en estado v·lida (mitiga TOCTOU).
     const updated = await salesRepository.setStatus(
       id,
       "anulada",
@@ -181,7 +254,7 @@ export const salesService = {
     const existing = await salesRepository.getById(id);
     if (!existing) throw new NotFoundError();
     if (existing.estado !== "valida") {
-      throw new ConflictError("Solo se puede anular una venta en estado v√°lida.");
+      throw new ConflictError("Solo se puede anular una venta en estado v·lida.");
     }
     throw new ConflictError("No se pudo anular la venta por un cambio concurrente. Intente de nuevo.");
   },
@@ -189,7 +262,7 @@ export const salesService = {
   async markSaleReturned(id: string, reason?: string): Promise<Sale> {
     const actor = await requireActor();
     const ts = nowIso();
-    // Condici√≥n at√≥mica: solo marca devuelta si sigue en estado v√°lida (mitiga TOCTOU).
+    // CondiciÛn atÛmica: solo marca devuelta si sigue en estado v·lida (mitiga TOCTOU).
     const updated = await salesRepository.setStatus(
       id,
       "devuelta",
@@ -208,7 +281,7 @@ export const salesService = {
         resourceId: updated.id,
         action: "void",
         actor,
-        summary: `Venta ${updated.numeroFactura} anulada.${reason ? ` Motivo: ${reason}` : ""}`,
+        summary: `Venta ${updated.numeroFactura} devuelta.${reason ? ` Motivo: ${reason}` : ""}`,
       });
       return updated;
     }
@@ -216,7 +289,7 @@ export const salesService = {
     const existing = await salesRepository.getById(id);
     if (!existing) throw new NotFoundError();
     if (existing.estado !== "valida") {
-      throw new ConflictError("Solo se puede marcar como devuelta una venta en estado v√°lida.");
+      throw new ConflictError("Solo se puede marcar como devuelta una venta en estado v·lida.");
     }
     throw new ConflictError("No se pudo marcar la venta como devuelta por un cambio concurrente. Intente de nuevo.");
   },
