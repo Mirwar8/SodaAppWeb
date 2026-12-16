@@ -34,7 +34,7 @@ export function SaleDetail({ sale, onUpdated }: Props) {
         const role = body.data?.user?.role;
         if (active) setCanVoid(hasPermission(role, "sales:void"));
       } catch {
-        // Sin sesiÃ³n/rol verificable, no mostramos acciones sensibles.
+        // Sin sesión/rol verificable, no mostramos acciones sensibles.
       }
     })();
     return () => {
@@ -53,8 +53,8 @@ export function SaleDetail({ sale, onUpdated }: Props) {
 
     const confirmMsg =
       action === "anular"
-        ? "Â¿Confirmas que deseas anular esta venta? Esta acciÃ³n no se puede deshacer."
-        : "Â¿Confirmas que deseas marcar esta venta como devuelta? Esta acciÃ³n no se puede deshacer.";
+        ? "¿Confirmas que deseas anular esta venta? Esta acción no se puede deshacer."
+        : "¿Confirmas que deseas marcar esta venta como devuelta? Esta acción no se puede deshacer.";
     if (!window.confirm(confirmMsg)) return;
 
     setBusy(action);
@@ -89,7 +89,7 @@ export function SaleDetail({ sale, onUpdated }: Props) {
       <div className="rounded-lg border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-sm text-slate-500">N.Âº factura</p>
+            <p className="text-sm text-slate-500">N.º factura</p>
             <p className="mt-1 text-2xl font-semibold text-slate-900">{sale.numeroFactura}</p>
           </div>
           <span
@@ -109,13 +109,19 @@ export function SaleDetail({ sale, onUpdated }: Props) {
             <dd className="mt-1 text-sm text-slate-900">{formatCRC(sale.totalCRC)}</dd>
           </div>
           <div>
-            <dt className="text-sm font-medium text-slate-500">MÃ©todo de pago</dt>
+            <dt className="text-sm font-medium text-slate-500">Método de pago</dt>
             <dd className="mt-1 text-sm text-slate-900">{paymentMethodLabel(sale.metodoPago)}</dd>
           </div>
           <div>
             <dt className="text-sm font-medium text-slate-500">Vendedor</dt>
             <dd className="mt-1 text-sm text-slate-900">
               {sale.vendedorNombre || sale.vendedorId || "-"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm font-medium text-slate-500">Cliente simbólico</dt>
+            <dd className="mt-1 text-sm text-slate-900">
+              {sale.clienteSimbolico?.trim() ? sale.clienteSimbolico : <span className="text-slate-400">Sin cliente</span>}
             </dd>
           </div>
           <div className="sm:col-span-2">
@@ -125,28 +131,64 @@ export function SaleDetail({ sale, onUpdated }: Props) {
         </dl>
 
         <div className="mt-6 border-t border-slate-100 pt-4">
+          <h3 className="text-sm font-semibold text-slate-900">Productos vendidos</h3>
+          {sale.items && sale.items.length > 0 ? (
+            <div className="mt-3 overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <thead className="bg-slate-50">
+                  <tr>
+                    <th scope="col" className="px-3 py-2 text-left font-medium text-slate-700">Producto</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium text-slate-700">Cantidad</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium text-slate-700">Precio unit.</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium text-slate-700">Total línea</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {sale.items.map((item, index) => (
+                    <tr key={`${item.productName}-${index}`}>
+                      <td className="px-3 py-2 text-slate-900">{item.productName}</td>
+                      <td className="px-3 py-2 text-right text-slate-700">
+                        {typeof item.quantity === "number" ? item.quantity : "—"}
+                      </td>
+                      <td className="px-3 py-2 text-right text-slate-700">
+                        {typeof item.unitPriceCRC === "number" ? formatCRC(item.unitPriceCRC) : "—"}
+                      </td>
+                      <td className="px-3 py-2 text-right text-slate-700">
+                        {typeof item.lineTotalCRC === "number" ? formatCRC(item.lineTotalCRC) : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-slate-500">Sin detalle de productos.</p>
+          )}
+        </div>
+
+        <div className="mt-6 border-t border-slate-100 pt-4">
           <dl className="grid grid-cols-1 gap-4 text-xs text-slate-500 sm:grid-cols-2">
             <div>
               <dt className="font-medium">Creada</dt>
               <dd className="mt-1">
                 {new Date(sale.createdAt).toLocaleString("es-CR")}
-                {sale.createdBy ? ` Â· ${sale.createdBy}` : ""}
+                {sale.createdBy ? ` · ${sale.createdBy}` : ""}
               </dd>
             </div>
             <div>
-              <dt className="font-medium">Ãšltima actualizaciÃ³n</dt>
+              <dt className="font-medium">Última actualización</dt>
               <dd className="mt-1">
                 {new Date(sale.updatedAt).toLocaleString("es-CR")}
-                {sale.updatedBy ? ` Â· ${sale.updatedBy}` : ""}
+                {sale.updatedBy ? ` · ${sale.updatedBy}` : ""}
               </dd>
             </div>
             {sale.voidedAt && (
               <div className="sm:col-span-2">
-                <dt className="font-medium">Cierre (anulaciÃ³n/devoluciÃ³n)</dt>
+                <dt className="font-medium">Cierre (anulación/devolución)</dt>
                 <dd className="mt-1">
                   {new Date(sale.voidedAt).toLocaleString("es-CR")}
-                  {sale.voidedBy ? ` Â· ${sale.voidedBy}` : ""}
-                  {sale.voidReason ? ` Â· Motivo: ${sale.voidReason}` : ""}
+                  {sale.voidedBy ? ` · ${sale.voidedBy}` : ""}
+                  {sale.voidReason ? ` · Motivo: ${sale.voidReason}` : ""}
                 </dd>
               </div>
             )}

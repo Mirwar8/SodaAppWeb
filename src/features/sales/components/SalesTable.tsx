@@ -31,6 +31,7 @@ export function SalesTable({ sales }: Props) {
           <tr>
             <th className="px-4 py-3 text-left font-semibold text-slate-700">N.º factura</th>
             <th className="px-4 py-3 text-left font-semibold text-slate-700">Fecha / hora</th>
+            <th className="px-4 py-3 text-left font-semibold text-slate-700">Cliente</th>
             <th className="px-4 py-3 text-left font-semibold text-slate-700">Total</th>
             <th className="px-4 py-3 text-left font-semibold text-slate-700">Método</th>
             <th className="px-4 py-3 text-left font-semibold text-slate-700">Estado</th>
@@ -46,6 +47,16 @@ export function SalesTable({ sales }: Props) {
               </td>
               <td className="whitespace-nowrap px-4 py-3 text-slate-700">
                 {formatSaleDate(sale.fecha, sale.hora)}
+              </td>
+              <td className="px-4 py-3 text-slate-700">
+                <div className="flex flex-col">
+                  <span>{sale.clienteSimbolico?.trim() ? sale.clienteSimbolico : "—"}</span>
+                  {sale.items && sale.items.length > 0 && (
+                    <span className="text-xs text-slate-500">
+                      {sale.items.length} {sale.items.length === 1 ? "producto" : "productos"}
+                    </span>
+                  )}
+                </div>
               </td>
               <td className="whitespace-nowrap px-4 py-3 text-slate-900">{formatCRC(sale.totalCRC)}</td>
               <td className="whitespace-nowrap px-4 py-3 text-slate-700">
