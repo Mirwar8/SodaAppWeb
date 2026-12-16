@@ -94,7 +94,7 @@ export default function LoginPage() {
         </form>
 
         <p className="mt-4 text-xs text-slate-500">
-          Dev: admin/admin123 · vendedor/vendedor123 · economista/econo123
+          Acceso por cuenta individual (MongoDB Atlas · RBAC).
         </p>
       </div>
     </main>

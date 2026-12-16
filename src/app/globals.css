@@ -4,9 +4,26 @@
 
 :root {
   color-scheme: light;
+  --soda-primary: #00450d;
+  --soda-primary-hover: #005b12;
+  --soda-secondary: #9b4500;
+  --soda-surface: #f7fbf1;
+  --soda-container: #ffffff;
+  --soda-outline: #c0c9bb;
 }
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background-color: var(--soda-surface);
+  color: #161d17;
+  font-family: var(--font-body), system-ui, -apple-system, sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-display), system-ui, sans-serif;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
 }

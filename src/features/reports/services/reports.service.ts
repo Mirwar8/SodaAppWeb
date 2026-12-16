@@ -7,21 +7,22 @@ function emptyMetrics(): BasicReport["metrics"] {
     cantidadTransacciones: 0,
     ventaMaximaCRC: 0,
     ticketPromedioCRC: 0,
-    // Placeholder explícito: módulo purchases no implementado aún (S4a solo lectura de sales).
+    totalComprasCRC: 0,
+    totalGastosCRC: 0,
+    totalServiciosPagadosCRC: 0,
     totalCompradoGastadoCRC: 0,
-    // Placeholder explícito: cuentas por pagar no implementadas aún.
+    balanceSimpleCRC: 0,
     pendientesPago: 0,
+    pendientesPagoCRC: 0,
     conteosPorEstado: { valida: 0, anulada: 0, devuelta: 0 },
   };
 }
 
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
 export const reportsService = {
-  /**
-   * Calcula reporte básico D5.
-   * - Si no se envían fechaDesde/fechaHasta, calcula sobre todas las ventas (rango global).
-   * - Métricas monetarias (total/max/promedio) consideran SOLO ventas en estado "valida".
-   * - Conteos por estado reportan valida/anulada/devuelta para contexto operativo.
-   */
   async getBasicReport(filters: BasicReportFilters = {}): Promise<BasicReport> {
     const agg = await reportsRepository.aggregateSalesByEstado(filters);
     const metrics = emptyMetrics();
@@ -31,16 +32,31 @@ export const reportsService = {
         metrics.conteosPorEstado[row.estado] = row.count;
       }
       if (row.estado === "valida") {
-        metrics.totalVendidoCRC = row.sumTotal;
+        metrics.totalVendidoCRC = round2(row.sumTotal);
         metrics.cantidadTransacciones = row.count;
-        metrics.ventaMaximaCRC = row.maxTotal;
+        metrics.ventaMaximaCRC = round2(row.maxTotal);
       }
     }
 
     metrics.ticketPromedioCRC =
       metrics.cantidadTransacciones > 0
-        ? Math.round(metrics.totalVendidoCRC / metrics.cantidadTransacciones)
+        ? round2(metrics.totalVendidoCRC / metrics.cantidadTransacciones)
         : 0;
+
+    metrics.totalComprasCRC = round2(agg.purchasesSum);
+    metrics.totalGastosCRC = round2(agg.expensesSum);
+    metrics.totalServiciosPagadosCRC = round2(agg.servicesPaidSum);
+    metrics.totalCompradoGastadoCRC = round2(
+      agg.purchasesSum + agg.expensesSum + agg.servicesPaidSum,
+    );
+    metrics.balanceSimpleCRC = round2(
+      metrics.totalVendidoCRC - agg.purchasesSum - agg.expensesSum,
+    );
+    metrics.pendientesPago =
+      agg.purchasesPendingCount + agg.expensesPendingCount + agg.servicesPendingCount;
+    metrics.pendientesPagoCRC = round2(
+      agg.purchasesPendingCRC + agg.expensesPendingCRC + agg.servicesPendingCRC,
+    );
 
     return {
       range: {

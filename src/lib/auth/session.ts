@@ -2,8 +2,11 @@
 import { cookies } from "next/headers";
 import { ForbiddenError, UnauthorizedError } from "@/lib/auth/errors";
 import { hasUserPermission, type Permission } from "@/lib/auth/permissions";
+import { verifyPassword } from "@/lib/auth/password";
 import type { AuthSession, SessionUser, UserRole } from "@/lib/auth/types";
-import { getAuthSecret, getAuthUsers } from "@/config/env";
+import { getAuthSecret } from "@/config/env";
+import { usersRepository } from "@/features/users/repositories/users.repository";
+import { ensureDatabaseSeeded } from "@/lib/mongodb/seed";
 
 export const SESSION_COOKIE_NAME = "soda_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8; // 8 horas
@@ -151,21 +154,27 @@ export async function requirePermission(permission: Permission): Promise<Session
 
 export type AuthenticatedUser = SessionUser & { username: string };
 
-export function authenticateWithPassword(username: string, password: string): AuthenticatedUser | null {
+export async function authenticateWithDatabase(
+  username: string,
+  password: string,
+): Promise<AuthenticatedUser | null> {
   const normalizedUsername = username.trim().toLowerCase();
-  const users = getAuthUsers();
-  const match = users.find((u) => u.username.toLowerCase() === normalizedUsername);
-  if (!match) return null;
-  // Comparación directa (MVP, credenciales de entorno). timingSafeEqual requiere misma longitud.
-  const passOk =
-    match.password.length === password.length &&
-    timingSafeEqual(Buffer.from(match.password), Buffer.from(password));
-  if (!passOk) return null;
+  if (!normalizedUsername || !password) return null;
+
+  // Si el cluster está vacío (0 usuarios), siembra los 3 usuarios iniciales de forma idempotente.
+  if ((await usersRepository.count()) === 0) {
+    await ensureDatabaseSeeded();
+  }
+
+  const user = await usersRepository.findAuthByUsername(normalizedUsername);
+  if (!user || !user.active) return null;
+  if (!verifyPassword(password, user.passwordHash)) return null;
+
   return {
-    id: `user:${match.role}:${match.username.toLowerCase()}`,
-    name: match.name,
-    role: match.role,
-    username: match.username,
+    id: user.id,
+    name: user.name,
+    role: user.role,
+    username: user.username,
   };
 }
 

@@ -84,13 +84,14 @@ function parseHoraField(value: string | null | undefined, field = "hora"): strin
 }
 
 function parseTotalCRC(value: unknown): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || !Number.isInteger(value)) {
-    throw new ValidationError("El campo 'totalCRC' debe ser un entero (colones CRC).");
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new ValidationError("El campo 'totalCRC' debe ser un número válido (colones CRC).");
   }
-  if (value < 1) {
-    throw new ValidationError("El campo 'totalCRC' debe ser un entero mayor o igual a 1.");
+  const rounded = Math.round(value * 100) / 100;
+  if (rounded <= 0) {
+    throw new ValidationError("El campo 'totalCRC' debe ser mayor a 0.");
   }
-  return value;
+  return rounded;
 }
 
 function parsePaymentMethod(value: unknown): PaymentMethod {

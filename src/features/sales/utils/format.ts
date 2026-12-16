@@ -1,11 +1,12 @@
 import type { PaymentMethod, SaleStatus } from "@/features/sales/types/sales.types";
 
 export function formatCRC(value: number): string {
-  const safe = Number.isFinite(value) ? Math.trunc(value) : 0;
+  const safe = Number.isFinite(value) ? value : 0;
   return new Intl.NumberFormat("es-CR", {
     style: "currency",
     currency: "CRC",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(safe);
 }
 

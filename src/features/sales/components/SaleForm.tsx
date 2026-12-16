@@ -47,9 +47,12 @@ function validate(values: FormState): string | null {
   if (!isValidDateYYYYMMDD(values.fecha)) return "La fecha debe ser válida y tener formato YYYY-MM-DD.";
   if (values.hora && !isValidTimeHHMM(values.hora)) return "La hora debe ser válida (HH:mm, 00-23:00-59).";
   if (!values.totalCRC.trim()) return "El total es obligatorio.";
-  if (!/^\d+$/.test(values.totalCRC.trim())) return "El total debe ser un número entero en colones (CRC).";
-  const total = Number(values.totalCRC);
-  if (!Number.isInteger(total) || total < 1) return "El total debe ser un entero mayor o igual a 1.";
+  const normalizedTotal = values.totalCRC.trim().replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(normalizedTotal)) {
+    return "El total debe ser un monto válido en colones (hasta 2 decimales).";
+  }
+  const total = Number(normalizedTotal);
+  if (!Number.isFinite(total) || total <= 0) return "El total debe ser mayor a 0.";
   if (!values.metodoPago) return "Selecciona un método de pago.";
   return null;
 }
@@ -76,7 +79,7 @@ export function SaleForm() {
 
     const payload: CreateSaleInput = {
       fecha: values.fecha,
-      totalCRC: Number(values.totalCRC),
+      totalCRC: Math.round(Number(values.totalCRC.trim().replace(",", ".")) * 100) / 100,
       metodoPago: values.metodoPago as PaymentMethod,
     };
     if (values.hora) payload.hora = values.hora;
@@ -128,16 +131,16 @@ export function SaleForm() {
           </span>
           <input
             type="number"
-            inputMode="numeric"
-            min={1}
-            step={1}
+            inputMode="decimal"
+            min="0.01"
+            step="0.01"
             required
             placeholder="Ej: 3500"
             value={values.totalCRC}
             onChange={(e) => onChange("totalCRC", e.target.value)}
             className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
           />
-          <span className="text-xs text-slate-500">Colones enteros, sin decimales.</span>
+          <span className="text-xs text-slate-500">Monto en colones (CRC), acepta decimales.</span>
         </label>
 
         <label className="flex flex-col gap-1 text-sm">

@@ -5,7 +5,7 @@ import { parseUpdateSaleInput, ValidationError } from "@/features/sales/schemas/
 import { salesService, ConflictError, NotFoundError } from "@/features/sales/services/sales.service";
 
 type RouteContext = {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 };
 
 function errorResponse(error: unknown) {
@@ -25,7 +25,8 @@ function errorResponse(error: unknown) {
 export async function GET(_request: Request, context: RouteContext) {
   try {
     await requirePermission("sales:read");
-    const sale = await salesService.getSaleById(context.params.id);
+    const { id } = await context.params;
+    const sale = await salesService.getSaleById(id);
     return NextResponse.json({ data: sale }, { status: 200 });
   } catch (error) {
     return errorResponse(error);
@@ -47,8 +48,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       );
     }
 
+    const { id } = await context.params;
     const input = parseUpdateSaleInput(body);
-    const sale = await salesService.updateSale(context.params.id, input);
+    const sale = await salesService.updateSale(id, input);
     return NextResponse.json({ data: sale }, { status: 200 });
   } catch (error) {
     return errorResponse(error);
@@ -87,10 +89,11 @@ export async function DELETE(request: Request, context: RouteContext) {
       else throw new ValidationError("El campo 'action' debe ser 'anular' o 'devolver'.");
     }
 
+    const { id } = await context.params;
     const sale =
       action === "devolver"
-        ? await salesService.markSaleReturned(context.params.id, reason)
-        : await salesService.voidSale(context.params.id, reason);
+        ? await salesService.markSaleReturned(id, reason)
+        : await salesService.voidSale(id, reason);
 
     return NextResponse.json({ data: sale }, { status: 200 });
   } catch (error) {

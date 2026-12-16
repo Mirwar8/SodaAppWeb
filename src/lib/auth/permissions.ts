@@ -9,11 +9,20 @@ export type Permission =
   | "sales:export"
   | "purchases:create"
   | "purchases:read"
+  | "purchases:update"
+  | "expenses:create"
+  | "expenses:read"
+  | "expenses:update"
+  | "services:create"
+  | "services:read"
+  | "services:update"
+  | "menu:manage"
   | "reports:read"
-  | "users:manage";
+  | "users:manage"
+  | "audit:read";
 
 const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
-  // D4: Admin = todo (incluye compras, corregir/anular/devolución).
+  // D4: Admin = control total.
   admin: [
     "sales:create",
     "sales:read",
@@ -22,13 +31,29 @@ const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     "sales:export",
     "purchases:create",
     "purchases:read",
+    "purchases:update",
+    "expenses:create",
+    "expenses:read",
+    "expenses:update",
+    "services:create",
+    "services:read",
+    "services:update",
+    "menu:manage",
     "reports:read",
     "users:manage",
+    "audit:read",
   ],
-  // D4: Vendedor = crea ventas (MVP) y compras después; NO edita/anula.
+  // D4: Vendedor = crea y consulta ventas y compras; no edita/anula.
   vendedor: ["sales:create", "sales:read", "purchases:create", "purchases:read"],
-  // D4: Economista = solo lectura global (semana/mes/año), puede ver reportes/export autorizado; no crear/editar/anular.
-  economista: ["sales:read", "purchases:read", "reports:read", "sales:export"],
+  // D4: Economista = solo lectura global y exportación.
+  economista: [
+    "sales:read",
+    "purchases:read",
+    "expenses:read",
+    "services:read",
+    "reports:read",
+    "sales:export",
+  ],
 } as const;
 
 export function getPermissionsForRole(role: UserRole): readonly Permission[] {

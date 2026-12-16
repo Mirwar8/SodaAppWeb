@@ -1,6 +1,7 @@
 ﻿import { getCurrentUser } from "@/lib/auth/session";
 import { UnauthorizedError } from "@/lib/auth/errors";
 import type { SessionUser } from "@/lib/auth/types";
+import { auditService } from "@/features/audit/services/audit.service";
 import { salesRepository } from "@/features/sales/repositories/sales.repository";
 import type {
   CreateSaleInput,
@@ -72,7 +73,7 @@ export const salesService = {
     const horaReportada = "horaReportada" in horaNorm ? horaNorm.horaReportada : false;
 
     try {
-      return await salesRepository.create({
+      const created = await salesRepository.create({
         fecha: input.fecha,
         hora,
         horaReportada,
@@ -87,6 +88,14 @@ export const salesService = {
         updatedAt: ts,
         updatedBy: actor.id,
       });
+      await auditService.log({
+        resource: "sale",
+        resourceId: created.id,
+        action: "create",
+        actor,
+        summary: `Venta ${created.numeroFactura} registrada por ₡${created.totalCRC}.`,
+      });
+      return created;
     } catch (err: unknown) {
       if (isDuplicateKeyError(err)) {
         throw new ConflictError("Ya existe una venta con el mismo número de factura para esa fecha. Intente de nuevo.");
@@ -122,7 +131,16 @@ export const salesService = {
 
     // Condición atómica: solo actualiza si sigue en estado válida (mitiga TOCTOU).
     const updated = await salesRepository.update(id, patch, unsetFields, "valida");
-    if (updated) return updated;
+    if (updated) {
+      await auditService.log({
+        resource: "sale",
+        resourceId: updated.id,
+        action: "update",
+        actor,
+        summary: `Venta ${updated.numeroFactura} actualizada.`,
+      });
+      return updated;
+    }
 
     const existing = await salesRepository.getById(id);
     if (!existing) throw new NotFoundError();
@@ -149,7 +167,16 @@ export const salesService = {
       },
       "valida",
     );
-    if (updated) return updated;
+    if (updated) {
+      await auditService.log({
+        resource: "sale",
+        resourceId: updated.id,
+        action: "void",
+        actor,
+        summary: `Venta ${updated.numeroFactura} anulada.${reason ? ` Motivo: ${reason}` : ""}`,
+      });
+      return updated;
+    }
 
     const existing = await salesRepository.getById(id);
     if (!existing) throw new NotFoundError();
@@ -175,7 +202,16 @@ export const salesService = {
       },
       "valida",
     );
-    if (updated) return updated;
+    if (updated) {
+      await auditService.log({
+        resource: "sale",
+        resourceId: updated.id,
+        action: "void",
+        actor,
+        summary: `Venta ${updated.numeroFactura} anulada.${reason ? ` Motivo: ${reason}` : ""}`,
+      });
+      return updated;
+    }
 
     const existing = await salesRepository.getById(id);
     if (!existing) throw new NotFoundError();

@@ -12,13 +12,23 @@ export type BasicReportMetrics = {
   cantidadTransacciones: number;
   /** Venta válida de mayor monto en el rango (0 si no hay ventas válidas). */
   ventaMaximaCRC: number;
-  /** Promedio por transacción válida (entero CRC, redondeado; 0 si no hay ventas válidas). */
+  /** Promedio por transacción válida (CRC). */
   ticketPromedioCRC: number;
-  /** Placeholder: compras aún no implementadas en S4a. */
+  /** Total de compras en el rango. */
+  totalComprasCRC: number;
+  /** Total de gastos en el rango. */
+  totalGastosCRC: number;
+  /** Total de servicios pagados en el rango. */
+  totalServiciosPagadosCRC: number;
+  /** Suma de compras + gastos + servicios pagados. */
   totalCompradoGastadoCRC: number;
-  /** Placeholder: cuentas por pagar aún no implementadas en S4a. */
+  /** Balance simple informativo: ventas - compras - gastos. */
+  balanceSimpleCRC: number;
+  /** Cantidad de obligaciones pendientes (servicios/compras/gastos pendientes). */
   pendientesPago: number;
-  /** Conteos por estado dentro del rango (incluye válidas para trazabilidad). */
+  /** Monto total pendiente por pagar (CRC). */
+  pendientesPagoCRC: number;
+  /** Conteos por estado de ventas dentro del rango. */
   conteosPorEstado: {
     valida: number;
     anulada: number;
