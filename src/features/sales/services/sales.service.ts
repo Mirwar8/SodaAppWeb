@@ -40,8 +40,8 @@ function getActorName(user: SessionUser | null): string | undefined {
 async function requireActor(): Promise<SessionUser> {
   const user = await getCurrentUser();
   if (!user) {
-    // Salvaguarda: las rutas ya exigen sesiÛn/permiso.
-    throw new UnauthorizedError("No se pudo determinar el usuario de la sesiÛn.");
+    // Salvaguarda: las rutas ya exigen sesi√≥n/permiso.
+    throw new UnauthorizedError("No se pudo determinar el usuario de la sesi√≥n.");
   }
   return user;
 }
@@ -136,12 +136,12 @@ export const salesService = {
         resourceId: created.id,
         action: "create",
         actor,
-        summary: `Venta ${created.numeroFactura} registrada por ¢${created.totalCRC}.`,
+        summary: `Venta ${created.numeroFactura} registrada por ¬¢${created.totalCRC}.`,
       });
       return created;
     } catch (err: unknown) {
       if (isDuplicateKeyError(err)) {
-        throw new ConflictError("Ya existe una venta con el mismo n˙mero de factura para esa fecha. Intente de nuevo.");
+        throw new ConflictError("Ya existe una venta con el mismo n√∫mero de factura para esa fecha. Intente de nuevo.");
       }
       throw err;
     }
@@ -218,16 +218,16 @@ export const salesService = {
     const existing = await salesRepository.getById(id);
     if (!existing) throw new NotFoundError();
     if (existing.estado !== "valida") {
-      throw new ConflictError("Solo se pueden editar ventas en estado v·lida.");
+      throw new ConflictError("Solo se pueden editar ventas en estado v√°lida.");
     }
-    // Si existe y est· v·lida pero no coincidiÛ (carrera rara), tratar como conflicto.
+    // Si existe y est√° v√°lida pero no coincidi√≥ (carrera rara), tratar como conflicto.
     throw new ConflictError("No se pudo actualizar la venta por un cambio concurrente. Intente de nuevo.");
   },
 
   async voidSale(id: string, reason?: string): Promise<Sale> {
     const actor = await requireActor();
     const ts = nowIso();
-    // CondiciÛn atÛmica: solo anula si sigue en estado v·lida (mitiga TOCTOU).
+    // Condici√≥n at√≥mica: solo anula si sigue en estado v√°lida (mitiga TOCTOU).
     const updated = await salesRepository.setStatus(
       id,
       "anulada",
@@ -254,7 +254,7 @@ export const salesService = {
     const existing = await salesRepository.getById(id);
     if (!existing) throw new NotFoundError();
     if (existing.estado !== "valida") {
-      throw new ConflictError("Solo se puede anular una venta en estado v·lida.");
+      throw new ConflictError("Solo se puede anular una venta en estado v√°lida.");
     }
     throw new ConflictError("No se pudo anular la venta por un cambio concurrente. Intente de nuevo.");
   },
@@ -262,7 +262,7 @@ export const salesService = {
   async markSaleReturned(id: string, reason?: string): Promise<Sale> {
     const actor = await requireActor();
     const ts = nowIso();
-    // CondiciÛn atÛmica: solo marca devuelta si sigue en estado v·lida (mitiga TOCTOU).
+    // Condici√≥n at√≥mica: solo marca devuelta si sigue en estado v√°lida (mitiga TOCTOU).
     const updated = await salesRepository.setStatus(
       id,
       "devuelta",
@@ -289,7 +289,7 @@ export const salesService = {
     const existing = await salesRepository.getById(id);
     if (!existing) throw new NotFoundError();
     if (existing.estado !== "valida") {
-      throw new ConflictError("Solo se puede marcar como devuelta una venta en estado v·lida.");
+      throw new ConflictError("Solo se puede marcar como devuelta una venta en estado v√°lida.");
     }
     throw new ConflictError("No se pudo marcar la venta como devuelta por un cambio concurrente. Intente de nuevo.");
   },

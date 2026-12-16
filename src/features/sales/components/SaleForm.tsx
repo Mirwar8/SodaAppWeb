@@ -22,6 +22,15 @@ type ItemRow = {
   lineTotalCRC: string;
 };
 
+type MenuProductOption = {
+  id: string;
+  name: string;
+  category: "Desayunos y Comidas" | "Bebidas Calientes" | "Bebidas Frías";
+  priceCRC: number | null;
+  active: boolean;
+  sortOrder: number;
+};
+
 function todayYYYYMMDD(): string {
   const d = new Date();
   const y = d.getFullYear();
@@ -103,10 +112,31 @@ function validate(values: FormState, items: ItemRow[]): string | null {
   }
   return null;
 }
+const PRODUCT_OPTIONS_DATALIST_ID = "sale-product-options";
+
+function normalizeProductName(value: string): string {
+  return value.trim().toLocaleLowerCase();
+}
+
+function toDecimalInput(value: number): string {
+  if (!Number.isFinite(value)) return "";
+  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)));
+}
+
+function computeLineTotal(quantityRaw: string, unitPriceRaw: string): string {
+  const quantity = parsePositiveDecimal(quantityRaw);
+  const unitPrice = parsePositiveDecimal(unitPriceRaw);
+  if (quantity === null || unitPrice === null) return "";
+  if (!Number.isFinite(quantity) || !Number.isFinite(unitPrice)) return "";
+  if (quantity <= 0 || unitPrice < 0) return "";
+  return toDecimalInput(quantity * unitPrice);
+}
+
 export function SaleForm() {
   const router = useRouter();
   const [values, setValues] = useState<FormState>(initialState);
   const [items, setItems] = useState<ItemRow[]>([]);
+  const [menuProducts, setMenuProducts] = useState<MenuProductOption[]>([]);
   const [customerSuggestions, setCustomerSuggestions] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -156,6 +186,30 @@ export function SaleForm() {
     };
   }, [values.clienteSimbolico]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const loadMenuProducts = async () => {
+      try {
+        const res = await apiRequest<MenuProductOption[]>("/api/menu?scope=admin", {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        setMenuProducts(Array.isArray(res) ? res : []);
+      } catch {
+        if (controller.signal.aborted) return;
+        // Catálogo best-effort: el formulario sigue permitiendo captura manual.
+        setMenuProducts([]);
+      }
+    };
+
+    void loadMenuProducts();
+
+    return () => {
+      controller.abort();
+    };
+  }, []);
+
   const addItem = () => {
     setItems((prev) => [...prev, createEmptyItem()]);
   };
@@ -171,8 +225,56 @@ export function SaleForm() {
     if (!itemId || !field) return;
     const value = e.currentTarget.value;
     const key = field as keyof Omit<ItemRow, "id">;
-    setItems((prev) => prev.map((it) => (it.id === itemId ? { ...it, [key]: value } : it)));
+
+    setItems((prev) =>
+      prev.map((it) => {
+        if (it.id !== itemId) return it;
+
+        const next: ItemRow = { ...it, [key]: value };
+
+        if (key === "productName") {
+          const normalized = normalizeProductName(value);
+          const matchedProduct = normalized
+            ? menuProducts.find(
+                (product) => product.active && normalizeProductName(product.name) === normalized,
+              )
+            : undefined;
+
+          if (matchedProduct && typeof matchedProduct.priceCRC === "number" && Number.isFinite(matchedProduct.priceCRC)) {
+            next.unitPriceCRC = toDecimalInput(matchedProduct.priceCRC);
+            if (!next.quantity.trim()) {
+              next.quantity = "1";
+            }
+          }
+
+          const computedLineTotal = computeLineTotal(next.quantity, next.unitPriceCRC);
+          if (computedLineTotal) {
+            next.lineTotalCRC = computedLineTotal;
+          }
+          return next;
+        }
+
+        if (key === "quantity" || key === "unitPriceCRC") {
+          const computedLineTotal = computeLineTotal(next.quantity, next.unitPriceCRC);
+          if (computedLineTotal) {
+            next.lineTotalCRC = computedLineTotal;
+          }
+          return next;
+        }
+
+        // lineTotalCRC manual: no forzar recálculo inverso.
+        return next;
+      }),
+    );
   };
+
+  const activeMenuProducts = menuProducts
+    .filter((product) => product.active)
+    .slice()
+    .sort((a, b) => {
+      if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+      return a.name.localeCompare(b.name, "es");
+    });
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -322,6 +424,12 @@ export function SaleForm() {
             </button>
           </div>
 
+          <datalist id={PRODUCT_OPTIONS_DATALIST_ID}>
+            {activeMenuProducts.map((product) => (
+              <option key={product.id} value={product.name} />
+            ))}
+          </datalist>
+
           {items.length === 0 ? (
             <p className="mt-3 text-sm text-slate-500">Sin detalle de productos. Puedes registrar la venta solo con el total.</p>
           ) : (
@@ -338,6 +446,7 @@ export function SaleForm() {
                       onChange={onItemInputChange}
                       data-item-id={item.id}
                       data-field="productName"
+                      list={PRODUCT_OPTIONS_DATALIST_ID}
                       placeholder={`Producto ${index + 1}`}
                       className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
                     />

@@ -91,11 +91,11 @@ function toSale(doc: WithId<SaleDoc>): Sale {
 async function ensureIndexes(col: Collection<SaleDoc>): Promise<void> {
   if (!indexesReadyPromise) {
     indexesReadyPromise = (async () => {
-      // Índice único por fecha+numeroFactura (D2). Idempotente.
+      // Ãndice Ãºnico por fecha+numeroFactura (D2). Idempotente.
       await col.createIndex({ fecha: 1, numeroFactura: 1 }, { unique: true });
       await col.createIndex({ fecha: -1, createdAt: -1 });
     })().catch((err) => {
-      // Permite reintentar si falla la creación de índices.
+      // Permite reintentar si falla la creaciÃ³n de Ã­ndices.
       indexesReadyPromise = null;
       throw err;
     });
@@ -135,7 +135,7 @@ function parseSeqFromNumeroFactura(numeroFactura: string, yyyymmdd: string): num
 async function getMaxSeqForFecha(col: Collection<SaleDoc>, fecha: string): Promise<number> {
   const yyyymmdd = formatDateForInvoice(fecha);
   const regex = new RegExp(`^\\d+-${yyyymmdd}$`);
-  // Leemos solo numeroFactura de las ventas del día y calculamos MAX en app.
+  // Leemos solo numeroFactura de las ventas del dÃ­a y calculamos MAX en app.
   // Evita depender de agregaciones con $toInt y es suficiente para el volumen de una soda.
   const docs = await col
     .find({ fecha, numeroFactura: { $regex: regex } }, { projection: { numeroFactura: 1, _id: 0 } })
@@ -216,14 +216,14 @@ export const salesRepository = {
   async create(input: CreateSaleDocInput): Promise<Sale> {
     const col = await getCollection();
 
-    // Genera número consultando el MAX real por fecha en cada intento.
-    // Más robusto ante concurrencia que count+1 local: si hay colisión por carrera,
+    // Genera nÃºmero consultando el MAX real por fecha en cada intento.
+    // MÃ¡s robusto ante concurrencia que count+1 local: si hay colisiÃ³n por carrera,
     // el siguiente intento vuelve a leer el MAX actual e intenta el siguiente consecutivo.
     const maxAttempts = 8;
     let lastError: unknown;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const maxSeq = await getMaxSeqForFecha(col, input.fecha);
-      // attempt actúa como offset defensivo adicional ante carreras repetidas.
+      // attempt actÃºa como offset defensivo adicional ante carreras repetidas.
       const numeroFactura = input.numeroFactura ?? buildNumeroFactura(maxSeq + 1 + attempt, input.fecha);
 
       const clienteSimbolico = normalizeClienteSimbolico(input.clienteSimbolico);
@@ -268,7 +268,7 @@ export const salesRepository = {
     const col = await getCollection();
     const _id = new ObjectId(id);
 
-    // No permitir sobreescribir campos inmutables/críticos.
+    // No permitir sobreescribir campos inmutables/crÃ­ticos.
     const {
       numeroFactura: _nf,
       createdAt: _ca,
